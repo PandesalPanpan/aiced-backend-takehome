@@ -23,10 +23,22 @@ intentionally `using (true)` and therefore not tenant-isolated.
 
 ## Tests
 
-`tests/notes.test.ts` proves isolation using the provided `asUser`/`asOwner`
-harness: notes are seeded for both groups as the DB owner, then a member of Acme
-is shown to read and write only their own group, and to be unable to read or
-insert into another group.
+- `tests/notes.test.ts` (the core deliverable) proves isolation at the DB layer
+  using the provided `asUser`/`asOwner` harness: a member reads and writes only
+  their own group, and cannot read or insert into another group.
+- As an extra signal for the role's E2E expectations, I added HTTP-level tests
+  that exercise the real route + RLS over the network. The primary one is
+  `tests/api.notes.test.ts` (vitest), which boots `next dev` via a `globalSetup`
+  and runs as part of `pnpm test` with **no extra setup**. `e2e/notes.api.spec.ts`
+  is a Playwright mirror of the same cases — kept out of `package.json` on purpose
+  to avoid adding a dependency, so run it with a separately-installed Playwright:
+  `npx playwright test` (it auto-starts `next dev`).
+- Both layers mint a caller JWT from `SUPABASE_JWT_SECRET` using only Node's
+  built-in `crypto` (`tests/jwt.ts`), so no new dependency was added. The seeded
+  users aren't Supabase Auth users, so minting a signed token is the way to make
+  `auth.uid()` resolve for an HTTP request. Because the test files seed/clean
+  committed rows in one shared DB, vitest runs them sequentially
+  (`fileParallelism: false`).
 
 ## Notes / future work
 
@@ -39,6 +51,6 @@ insert into another group.
 I used Claude Code (Opus) as a pair: to read the existing migration/route and
 explain the multi-tenant + RLS setup, to interview me through the design
 decisions (insert-policy strictness, where `author_id` comes from, error-code
-mapping, test breadth), and to draft the migration, route, and test. I reviewed
+mapping, test breadth), and to draft the migration, route, and tests. I reviewed
 every line, made the design calls myself, and verified everything by running
-`db:reset` and the test suite against a local Supabase stack.
+`db:reset` and the full suite against a local Supabase stack.
